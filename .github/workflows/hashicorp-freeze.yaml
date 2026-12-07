@@ -1,0 +1,58 @@
+# Blocks Terraform and provider version changes while HashiCorp investigates
+# its CI incident (HCSEC-2026-64). The job is a required status check in the
+# protect-default-branch ruleset. Remove both once HashiCorp closes the
+# investigation.
+# https://discuss.hashicorp.com/t/hcsec-2026-64-security-update-regarding-hashicorp-ci-systems/78844
+name: hashicorp-freeze
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  hashicorp-freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fail on Terraform or provider version changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          failed=0
+
+          lock_files=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- ':(glob)**/.terraform.lock.hcl')
+          if [ -n "$lock_files" ]; then
+            echo "::error::Dependency lock files changed:"
+            echo "$lock_files"
+            failed=1
+          fi
+
+          version_lines=$(git diff --unified=0 "$BASE_SHA...$HEAD_SHA" -- ':(glob)**/providers.tf' ':(glob)**/versions.tf' \
+            | grep -E '^[+-]' | grep -Ev '^(\+\+\+|---) ' | grep -E '\bversion\b|\brequired_version\b' || true)
+          if [ -n "$version_lines" ]; then
+            echo "::error::Terraform or provider version constraints changed:"
+            echo "$version_lines"
+            failed=1
+          fi
+
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::Terraform and provider updates are frozen until HashiCorp closes HCSEC-2026-64."
+            exit 1
+          fi
+          echo "No Terraform or provider version changes."
