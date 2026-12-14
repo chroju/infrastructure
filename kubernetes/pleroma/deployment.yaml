@@ -41,7 +41,7 @@ spec:
               readOnly: true
             - mountPath: /tmp/pleroma-media-cache
               name: nginx-cache
-        - image: ghcr.io/chroju/docker-pleroma:v2.10.2@sha256:23d9915b0482074e5da1244a980c91e83d6806a387259fb720ac308fb30667ff
+        - image: ghcr.io/chroju/docker-pleroma:v2.12.0@sha256:4c30010f8b625ffa5130a3ffdd41b2b0eaa07cb5e20dda424ed84ca98fb77fe0
           imagePullPolicy: Always
           name: pleroma
           # command: ["/bin/sh"]
